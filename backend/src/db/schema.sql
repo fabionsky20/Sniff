@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT UNIQUE NOT NULL,
   name TEXT,
   avatar_url TEXT,
-  push_subscription JSONB, -- credenziali Web Push del dispositivo
+  push_subscription JSONB, -- non usata: vedi push_subscriptions
   settings JSONB DEFAULT '{}'::jsonb, -- es. { "onlyPreferredSources": true, "socialEnabled": false }
   created_at TIMESTAMPTZ DEFAULT now()
 );
@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS board_articles (
   PRIMARY KEY (board_id, article_id)
 );
 
--- Notifiche già inviate, per non duplicarle tra gli utenti che seguono la stessa fonte
+-- Notifiche già inviate: ogni utente ne riceve al massimo una per articolo
 CREATE TABLE IF NOT EXISTS sent_notifications (
   user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
   article_id INTEGER REFERENCES articles(id) ON DELETE CASCADE,
@@ -97,6 +97,48 @@ CREATE TABLE IF NOT EXISTS messages (
   CHECK (reply_to_article_id IS NULL OR reply_to_message_id IS NULL)
 );
 
+-- Dispositivi su cui un utente ha attivato le notifiche
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT UNIQUE NOT NULL,
+  subscription JSONB NOT NULL, -- come la fornisce il browser: endpoint e chiavi
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Parole chiave preferite
+CREATE TABLE IF NOT EXISTS user_keywords (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  keyword TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Minuscolo, senza accenti e con la punteggiatura ridotta a spazi: "Dell'Utrì" diventa "dell utri"
+CREATE OR REPLACE FUNCTION normalize_keyword(value TEXT) RETURNS TEXT
+LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+  SELECT btrim(regexp_replace(
+    regexp_replace(normalize(lower(value), NFD), '[\u0300-\u036f]', '', 'g'),
+    '[^[:alnum:]]+', ' ', 'g'
+  ))
+$$;
+
+-- True se una delle parole chiave dell'articolo contiene quella cercata, dall'inizio di una parola:
+-- "ucrain" trova "Guerra in Ucraina", ma "roma" non trova "Aroma". Fino a 3 lettere la parola deve
+-- essere intera: "AI" non trova "Airbus".
+CREATE OR REPLACE FUNCTION matches_keyword(article_keywords TEXT[], wanted TEXT) RETURNS BOOLEAN
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM unnest(article_keywords) AS keyword
+    WHERE ' ' || normalize_keyword(keyword) || ' ' LIKE
+      '% ' || normalize_keyword(wanted)
+        || CASE WHEN length(normalize_keyword(wanted)) <= 3 THEN ' %' ELSE '%' END
+  )
+$$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS user_keywords_unique_idx
+  ON user_keywords (user_id, normalize_keyword(keyword));
+CREATE INDEX IF NOT EXISTS push_subscriptions_user_idx ON push_subscriptions (user_id);
 CREATE INDEX IF NOT EXISTS messages_board_idx ON messages (board_id, created_at);
 CREATE INDEX IF NOT EXISTS messages_reply_article_idx ON messages (reply_to_article_id);
 CREATE INDEX IF NOT EXISTS articles_source_idx ON articles (source_id, published_at);
@@ -108,3 +150,4 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT UNIQUE; -- minuscolo, s
 ALTER TABLE users ADD COLUMN IF NOT EXISTS interests TEXT[]; -- argomenti della Home, null = tutti
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS image_url TEXT; -- immagine presa dal feed RSS, se c'è
 ALTER TABLE boards ADD COLUMN IF NOT EXISTS is_direct BOOLEAN NOT NULL DEFAULT false; -- true = chat a due
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS keywords TEXT[] NOT NULL DEFAULT '{}'; -- nomi e luoghi estratti da Gemini

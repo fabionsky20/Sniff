@@ -4,10 +4,11 @@ import { CATEGORIES } from './format.js';
 // dell'utente, altrimenti l'elenco che li sostituisce, anche vuoto. `day` è il numero di giorni fa per quelli recenti (0 = oggi), una data locale
 // "AAAA-MM-GG" per gli altri, oppure null. Il numero serve perché "Oggi", ritrovato il giorno
 // dopo, deve indicare il nuovo oggi. `sources` contiene { id, url }, per mostrarne il nome.
-export const NO_FILTERS = { categories: null, sources: [], day: null };
+// `keyword` è la parola chiave che gli articoli devono avere, oppure null.
+export const NO_FILTERS = { categories: null, sources: [], day: null, keyword: null };
 
-export function hasFilters({ categories, sources, day }) {
-  return categories !== null || sources.length > 0 || day !== null;
+export function hasFilters({ categories, sources, day, keyword }) {
+  return categories !== null || sources.length > 0 || day !== null || keyword !== null;
 }
 
 // Le categorie da usare come filtro: null se coincidono con gli interessi.
@@ -53,10 +54,11 @@ export function getDayLabel(day) {
 }
 
 // Parametri per l'API. Inizio e fine del giorno sono calcolati nel fuso orario dell'utente.
-export function toFeedParams({ categories, sources, day }) {
+export function toFeedParams({ categories, sources, day, keyword }) {
   return {
     ...(categories && { categories: categories.join(',') }),
     ...(sources.length && { sources: sources.map(({ id }) => id).join(',') }),
+    ...(keyword && { keyword }),
     ...(day !== null && {
       from: startOfDay(day).toISOString(),
       to: startOfDay(day, 1).toISOString(),
@@ -74,12 +76,13 @@ export function saveFilters(userId, filters) {
 // Ignora i valori che non sono più validi, es. una categoria che non esiste più.
 export function loadFilters(userId) {
   try {
-    const { categories, sources, day } = JSON.parse(sessionStorage.getItem(getStorageKey(userId)));
+    const { categories, sources, day, keyword } = JSON.parse(sessionStorage.getItem(getStorageKey(userId)));
     const isValidDay = RECENT_LABELS[day] || /^\d{4}-\d{2}-\d{2}$/.test(day);
     return {
       categories: categories && categories.filter((category) => CATEGORIES.includes(category)),
       sources: sources.filter(({ id, url }) => Number.isInteger(id) && typeof url === 'string'),
       day: isValidDay ? day : null,
+      keyword: typeof keyword === 'string' ? keyword : null,
     };
   } catch {
     return NO_FILTERS; // niente di salvato, oppure dati illeggibili

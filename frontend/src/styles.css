@@ -176,11 +176,50 @@ button:disabled {
   position: absolute;
   top: 100%;
   right: 16px;
-  padding: 10px 14px;
-  background: var(--trail);
+  width: min(320px, calc(100% - 32px));
+  padding: 14px;
+  background: var(--paper);
+  box-shadow: 0 6px 20px rgb(27 36 32 / 30%);
   color: var(--ink);
   font-size: 14px;
-  font-weight: 500;
+}
+
+.notice .button {
+  margin-top: 12px;
+}
+
+/* Articolo della notifica toccata, in cima alla Home */
+.notified {
+  border-bottom: 6px solid var(--trail);
+}
+
+.notified-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 4px 4px 16px;
+}
+
+.notified-header .section-label {
+  margin: 0;
+}
+
+.notified .status {
+  padding: 0 16px 14px;
+}
+
+.keyword-row {
+  display: flex;
+  align-items: center;
+}
+
+.keyword-row .list-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.keyword-row .icon-button {
+  color: var(--text-small);
 }
 
 .nav-item {
@@ -411,6 +450,10 @@ textarea::placeholder {
 }
 
 .filter-content .section-label {
+  margin-top: 18px;
+}
+
+.filter-content form {
   margin-top: 18px;
 }
 

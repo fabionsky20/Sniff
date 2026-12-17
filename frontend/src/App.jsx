@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { getUser } from './api.js';
 import Chats from './components/Chats.jsx';
 import Feed from './components/Feed.jsx';
+import KeywordPanel from './components/KeywordPanel.jsx';
 import { ActiveFilters, FilterPanel } from './components/Filters.jsx';
 import Login from './components/Login.jsx';
+import Notifications from './components/Notifications.jsx';
+import NotifiedArticle from './components/NotifiedArticle.jsx';
 import Profile from './components/Profile.jsx';
 import {
   BellIcon,
@@ -12,13 +15,20 @@ import {
   FilterIcon,
   HomeIcon,
   PersonIcon,
+  StarIcon,
 } from './components/icons.jsx';
 import { Avatar } from './components/ui.jsx';
 import { NO_FILTERS, hasFilters, loadFilters, saveFilters } from './filters.js';
 import { CATEGORIES } from './format.js';
+import { syncPush } from './push.js';
 import { endSession, loadSession } from './session.js';
 
 const reload = () => location.reload();
+
+// Una notifica toccata ad app chiusa la apre con l'articolo nell'indirizzo (vedi push-sw.js).
+function getNotifiedArticle() {
+  return new URLSearchParams(location.search).get('articolo');
+}
 
 const NAV_ITEMS = [
   { id: 'home', label: 'Home', Icon: HomeIcon },
@@ -28,7 +38,7 @@ const NAV_ITEMS = [
 ];
 
 // `onOpenFilters` è presente solo nella Home, l'unica sezione con i filtri.
-function TopBar({ filtered, onOpenFilters }) {
+function TopBar({ filtered, onOpenFilters, keyword, onOpenKeywords }) {
   const [showNotice, setShowNotice] = useState(false);
   return (
     <header className="top-bar">
@@ -49,6 +59,14 @@ function TopBar({ filtered, onOpenFilters }) {
           )}
           <button
             className="icon-button"
+            aria-label="Parole chiave"
+            aria-haspopup="dialog"
+            onClick={onOpenKeywords}
+          >
+            <StarIcon filled={Boolean(keyword)} />
+          </button>
+          <button
+            className="icon-button"
             aria-label="Notifiche"
             aria-expanded={showNotice}
             onClick={() => setShowNotice((shown) => !shown)}
@@ -56,11 +74,7 @@ function TopBar({ filtered, onOpenFilters }) {
             <BellIcon />
           </button>
         </div>
-        {showNotice && (
-          <p className="notice" role="status">
-            Le notifiche arriveranno presto.
-          </p>
-        )}
+        {showNotice && <Notifications />}
       </div>
     </header>
   );
@@ -73,18 +87,34 @@ export default function App() {
   const [{ section, visit, profileTab }, setView] = useState({ section: 'home', visit: 0 });
   const [filters, setFilters] = useState(() => loadFilters(userId));
   const [showFilters, setShowFilters] = useState(false);
+  const [showKeywords, setShowKeywords] = useState(false);
+  const [notifiedId, setNotifiedId] = useState(getNotifiedArticle);
 
   useEffect(() => {
     if (!userId) return;
     getUser()
       .then(setUser)
       .catch((err) => console.error('Profilo non caricato:', err.message));
+    syncPush().catch((err) => console.error('Notifiche non sincronizzate:', err.message));
+    if (notifiedId) history.replaceState(null, '', '/'); // ricaricando non deve ricomparire
   }, [userId]);
+
+  // Notifica toccata con l'app già aperta.
+  useEffect(() => {
+    function handleMessage({ data }) {
+      if (data?.type !== 'open-article') return;
+      openSection('home');
+      setNotifiedId(data.articleId ?? null);
+    }
+    navigator.serviceWorker?.addEventListener('message', handleMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', handleMessage);
+  }, []);
 
   if (!userId) return <Login onLogin={reload} />;
 
   function openSection(id, profileTab) {
     setView((view) => ({ section: id, visit: view.visit + 1, profileTab }));
+    setNotifiedId(null);
     window.scrollTo(0, 0);
   }
 
@@ -99,6 +129,8 @@ export default function App() {
       <TopBar
         key={`bar-${visit}`}
         filtered={hasFilters(filters)}
+        keyword={filters.keyword}
+        onOpenKeywords={() => setShowKeywords(true)}
         onOpenFilters={section === 'home' ? () => setShowFilters(true) : undefined}
       />
       {showFilters && (
@@ -109,9 +141,30 @@ export default function App() {
           onClose={() => setShowFilters(false)}
         />
       )}
+      {showKeywords && (
+        <KeywordPanel
+          active={filters.keyword}
+          onSelect={(keyword) => {
+            // Parte da capo: un giorno o un sito scelti prima nasconderebbero dei risultati.
+            changeFilters({ ...NO_FILTERS, keyword });
+            openSection('home');
+          }}
+          onRemoved={(keyword) => {
+            if (keyword === filters.keyword) changeFilters({ ...filters, keyword: null });
+          }}
+          onClose={() => setShowKeywords(false)}
+        />
+      )}
       <main className="page" key={visit}>
         {section === 'home' && (
           <>
+            {notifiedId && (
+              <NotifiedArticle
+                key={notifiedId}
+                articleId={notifiedId}
+                onClose={() => setNotifiedId(null)}
+              />
+            )}
             <ActiveFilters filters={filters} onChange={changeFilters} />
             <Feed
               key={JSON.stringify(filters)}

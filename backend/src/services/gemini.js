@@ -20,6 +20,9 @@ export const CATEGORIES = [
   'cronaca',
 ];
 
+const MAX_KEYWORDS = 5;
+const MAX_KEYWORD_LENGTH = 60;
+
 const LEANINGS = ['sinistra', 'centro-sinistra', 'centro', 'centro-destra', 'destra'];
 
 function buildPrompt(articles) {
@@ -36,14 +39,19 @@ ${list}
 
 Categorie possibili: ${CATEGORIES.join(', ')}.
 Rispondi SOLO con un array JSON valido, senza altro testo, con un elemento per ogni articolo, nello stesso ordine e con lo stesso id:
-[{"id": 123, "tags": ["categoria1", "categoria2"], "political_lean": null}]
+[{"id": 123, "tags": ["categoria1", "categoria2"], "political_lean": null, "keywords": ["parola chiave 1", "parola chiave 2"]}]
 "political_lean" può essere ${LEANINGS.map((l) => `"${l}"`).join(', ')} oppure null.
 Regole per "political_lean":
 - Indica il taglio con cui è scritto l'articolo, NON il politico o il partito di cui parla. Valuta il tono e il linguaggio, critico o favorevole verso un governo o un partito, e la scelta delle fonti citate.
 - Un articolo che parla di un politico non è automaticamente dello stesso orientamento di quel politico.
 - Le opinioni riportate tra virgolette sono di chi parla, non dell'articolo.
 - Se il taglio non è chiaramente individuabile dal solo titolo e dalla descrizione, rispondi null: non indovinare.
-- Se l'articolo non parla di politica, rispondi null.`;
+- Se l'articolo non parla di politica, rispondi null.
+Regole per "keywords":
+- Da 2 a ${MAX_KEYWORDS} parole chiave per riconoscere di chi o di che cosa parla l'articolo: persone, luoghi, casi di cronaca, istituzioni, aziende, squadre, eventi. Per esempio "Garlasco", "Banca Centrale Europea", "Mauro Icardi".
+- Scegli termini specifici e riconoscibili. Evita parole generiche come "incidente", "governo", "calcio" o "novità".
+- Scrivi nomi e cognomi completi, se compaiono, e i nomi nella forma più usata in italiano, anche se l'articolo è in un'altra lingua.
+- Usa solo ciò che compare nel titolo o nella descrizione. Se non c'è nulla di specifico, rispondi con meno parole o con [].`;
 }
 
 // Legge la risposta in streaming (Server-Sent Events) e concatena il testo via via.
@@ -114,8 +122,18 @@ async function requestGemini(prompt) {
   }
 }
 
+// Scarta ciò che non è testo, i doppioni e le voci troppo lunghe per essere parole chiave.
+function cleanKeywords(keywords) {
+  if (!Array.isArray(keywords)) return [];
+  const cleaned = keywords
+    .filter((keyword) => typeof keyword === 'string')
+    .map((keyword) => keyword.replace(/\s+/g, ' ').trim())
+    .filter((keyword) => keyword && keyword.length <= MAX_KEYWORD_LENGTH);
+  return [...new Set(cleaned)].slice(0, MAX_KEYWORDS);
+}
+
 // Classifica più articoli ({ id, title, summary }) con una sola chiamata a Gemini.
-// Ritorna [{ id, tags, politicalLean }] solo per gli articoli classificati:
+// Ritorna [{ id, tags, politicalLean, keywords }] solo per gli articoli classificati:
 // in caso di errore o quota esaurita logga il motivo e ritorna [], senza lanciare eccezioni.
 export async function classifyArticles(articles) {
   if (!articles.length) return [];
@@ -154,6 +172,7 @@ export async function classifyArticles(articles) {
           id,
           tags: result.tags.filter((tag) => CATEGORIES.includes(tag)),
           politicalLean: LEANINGS.includes(result.political_lean) ? result.political_lean : null,
+          keywords: cleanKeywords(result.keywords),
         };
       });
 
@@ -169,10 +188,4 @@ export async function classifyArticles(articles) {
     if (err.cause) console.error('[gemini] Causa:', err.cause);
     return [];
   }
-}
-
-// Classifica un solo articolo. In caso di errore ritorna un fallback neutro.
-export async function classifyArticle({ title, summary }) {
-  const [result] = await classifyArticles([{ id: 1, title, summary }]);
-  return { tags: result?.tags ?? [], politicalLean: result?.politicalLean ?? null };
 }

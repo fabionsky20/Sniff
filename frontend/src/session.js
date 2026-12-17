@@ -1,3 +1,5 @@
+import { dropSubscription } from './push.js';
+
 // Sessione dell'app: il token che il server rilascia all'accesso e l'id dell'utente a cui
 // appartiene. L'id serve solo all'interfaccia (es. per scrivere "Tu"): il server riconosce
 // l'utente dal token.
@@ -17,7 +19,8 @@ export function saveSession(token, userId) {
 }
 
 // Esce e torna alla schermata di accesso.
-export function endSession() {
+export async function endSession() {
   localStorage.removeItem(SESSION_KEY);
+  await dropSubscription().catch(() => {});
   location.reload();
 }

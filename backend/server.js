@@ -9,6 +9,8 @@ import sourcesRoutes from './src/routes/sources.js';
 import articlesRoutes from './src/routes/articles.js';
 import friendsRoutes from './src/routes/friends.js';
 import boardsRoutes from './src/routes/boards.js';
+import keywordsRoutes from './src/routes/keywords.js';
+import pushRoutes from './src/routes/push.js';
 import { startScheduler } from './src/cron/scheduler.js';
 import { requireUser } from './src/services/session.js';
 
@@ -32,6 +34,8 @@ app.use('/api/sources', requireUser, sourcesRoutes);
 app.use('/api/articles', requireUser, articlesRoutes);
 app.use('/api/friends', requireUser, friendsRoutes);
 app.use('/api/boards', requireUser, boardsRoutes);
+app.use('/api/keywords', requireUser, keywordsRoutes);
+app.use('/api/push', requireUser, pushRoutes);
 
 // Gestione centralizzata degli errori: deve restare dopo tutte le route
 app.use((err, req, res, next) => {

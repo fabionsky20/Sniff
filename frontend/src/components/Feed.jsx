@@ -122,8 +122,16 @@ export default function Feed({ kind, filters = NO_FILTERS, hasInterests, onOpenS
       <Status status={error} />
       {!articles && !error && <p className="small">Carico gli articoli…</p>}
       {articles && isHome && hasFilters(filters) && (
-        <EmptyState title="Nessun articolo con questi filtri">
-          Prova con un altro giorno o togli qualche filtro.
+        <EmptyState
+          title={
+            filters.keyword
+              ? `Nessun articolo su “${filters.keyword}”`
+              : 'Nessun articolo con questi filtri'
+          }
+        >
+          {filters.keyword
+            ? 'Cerco solo tra i tuoi argomenti e i siti che segui. Gli articoli raccolti prima del 17 dicembre 2026 non hanno parole chiave.'
+            : 'Prova con un altro giorno o togli qualche filtro.'}
           <button className="button" onClick={onClearFilters}>
             Togli tutti i filtri
           </button>

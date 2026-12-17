@@ -67,6 +67,10 @@ export async function removeSource(sourceId) {
   return request(`/sources/${sourceId}`, null, 'DELETE');
 }
 
+export async function getArticle(articleId) {
+  return request(`/articles/${articleId}`);
+}
+
 export async function getSavedArticles() {
   return request('/articles/saved');
 }
@@ -93,6 +97,32 @@ export async function setUsername(username) {
 // `interests` è l'elenco degli argomenti scelti. La risposta li riporta come salvati: null = tutti.
 export async function setInterests(interests) {
   return request('/auth/me/interests', { interests }, 'PUT');
+}
+
+// Parole chiave preferite: { id, keyword }.
+export async function getKeywords() {
+  return request('/keywords');
+}
+
+export async function addKeyword(keyword) {
+  return request('/keywords', { keyword });
+}
+
+export async function removeKeyword(keywordId) {
+  return request(`/keywords/${keywordId}`, null, 'DELETE');
+}
+
+// Notifiche push, vedi push.js.
+export async function getPushKey() {
+  return request('/push/key');
+}
+
+export async function addPushSubscription(subscription) {
+  return request('/push', { subscription });
+}
+
+export async function removePushSubscription(endpoint) {
+  return request('/push', { endpoint }, 'DELETE');
 }
 
 // Cerca per inizio del nome utente o per email completa.

@@ -5,7 +5,7 @@ import { SOURCE_CATALOG } from '../db/seed-sources.js';
 import { fetchNewItems, fetchPageImage } from '../services/rss.js';
 import { fetchScrapedItems } from '../services/scraper.js';
 import { classifyArticles } from '../services/gemini.js';
-import { sendPush } from '../services/push.js';
+import { sendKeywordAlerts } from '../services/keyword-alerts.js';
 import { isTooOld } from './cleanup.js';
 
 // Quante pagine di articoli scaricare insieme quando si cercano le foto mancanti.
@@ -85,8 +85,6 @@ async function scanSource(source) {
     );
     if (!rows.length) continue; // articolo già esistente
     saved.push({ id: rows[0].id, url: item.url, imageUrl: item.imageUrl });
-
-    await notifyFollowers(source.id, rows[0].id, item);
   }
 
   await pool.query('UPDATE sources SET last_checked_at = now() WHERE id = $1', [source.id]);
@@ -119,7 +117,7 @@ async function addMissingImages(articles) {
 }
 
 // Articoli per ogni chiamata a Gemini: con troppi la risposta si interrompe e va persa tutta.
-const MAX_CLASSIFY_BATCH = 500;
+const MAX_CLASSIFY_BATCH = 300;
 
 // Classifica con una sola chiamata a Gemini gli articoli recenti senza categorie: quelli appena
 // salvati e quelli rimasti indietro per un errore precedente. Se sono troppi, si parte dai più
@@ -137,36 +135,15 @@ async function classifyPending(sourceIds) {
   if (!articles.length) return;
 
   const results = await classifyArticles(articles);
-  for (const { id, tags, politicalLean } of results) {
-    await pool.query('UPDATE articles SET tags = $1, political_lean = $2 WHERE id = $3', [
-      tags,
-      politicalLean,
-      id,
-    ]);
-  }
-  console.log(`[scan] Articoli classificati: ${results.length} su ${articles.length}`);
-}
-
-async function notifyFollowers(sourceId, articleId, item) {
-  const { rows: followers } = await pool.query(
-    `SELECT u.id, u.push_subscription FROM users u
-     JOIN user_sources us ON us.user_id = u.id
-     WHERE us.source_id = $1 AND u.push_subscription IS NOT NULL`,
-    [sourceId]
-  );
-
-  for (const follower of followers) {
-    await sendPush(follower.push_subscription, {
-      title: item.title,
-      body: item.summary?.slice(0, 140) || '',
-      url: item.url,
-    });
+  for (const { id, tags, politicalLean, keywords } of results) {
     await pool.query(
-      `INSERT INTO sent_notifications (user_id, article_id) VALUES ($1, $2)
-       ON CONFLICT DO NOTHING`,
-      [follower.id, articleId]
+      'UPDATE articles SET tags = $1, political_lean = $2, keywords = $3 WHERE id = $4',
+      [tags, politicalLean, keywords, id]
     );
   }
+  console.log(`[scan] Articoli classificati: ${results.length} su ${articles.length}`);
+
+  await sendKeywordAlerts(results.map(({ id }) => id));
 }
 
 // Esegue lo scan quando il file è lanciato direttamente (npm run cron:run-once).

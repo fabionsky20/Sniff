@@ -8,13 +8,15 @@ const FEED_PAGE_SIZE = 30;
 // Legge filtri e posizione dalla query string. Ritorna null se un valore non è valido.
 // - categories, sources: elenchi separati da virgola. Senza categories valgono gli argomenti di
 //   interesse dell'utente;
+// - keyword: parola chiave che l'articolo deve avere, in aggiunta agli altri filtri;
 // - from, to: inizio e fine del giorno scelto (il fuso orario lo conosce solo il browser);
 // - asOf, offset: posizione della pagina successiva, come ritornata in `next`.
-function parseFeedQuery({ categories, sources, from, to, asOf, offset = '0' }) {
+function parseFeedQuery({ categories, sources, keyword, from, to, asOf, offset = '0' }) {
   const parseDate = (value) => (value ? new Date(value) : null);
   const query = {
     categories: categories ? String(categories).split(',') : null,
     sourceIds: sources ? String(sources).split(',').map(Number) : null,
+    keyword: keyword ? String(keyword) : null,
     from: parseDate(from),
     to: parseDate(to),
     asOf: parseDate(asOf) ?? new Date(),
@@ -39,7 +41,7 @@ function parseFeedQuery({ categories, sources, from, to, asOf, offset = '0' }) {
 router.get('/feed', async (req, res) => {
   const query = parseFeedQuery(req.query);
   if (!query) return res.status(400).json({ error: 'filtri non validi' });
-  const { categories, sourceIds, from, to, asOf, offset } = query;
+  const { categories, sourceIds, keyword, from, to, asOf, offset } = query;
 
   const { rows } = await pool.query(
     `WITH wanted AS (
@@ -56,6 +58,7 @@ router.get('/feed', async (req, res) => {
          AND a.created_at <= $2
          AND (w.categories IS NULL OR a.tags[1] = ANY(w.categories))
          AND ($4::int[] IS NULL OR a.source_id = ANY($4))
+         AND ($9::text IS NULL OR matches_keyword(a.keywords, $9))
          AND ($5::timestamptz IS NULL OR a.published_at >= $5)
          AND ($6::timestamptz IS NULL OR a.published_at < $6)
      ),
@@ -76,7 +79,7 @@ router.get('/feed', async (req, res) => {
      FROM page JOIN articles a USING (id)
      ORDER BY page.position`,
     // Un articolo in più del necessario dice se esiste una pagina successiva.
-    [req.user.id, asOf, categories, sourceIds, from, to, FEED_PAGE_SIZE + 1, offset]
+    [req.user.id, asOf, categories, sourceIds, from, to, FEED_PAGE_SIZE + 1, offset, keyword]
   );
 
   const hasMore = rows.length > FEED_PAGE_SIZE;
@@ -185,6 +188,18 @@ router.get('/saved', async (req, res) => {
     [req.user.id]
   );
   res.json(rows);
+});
+
+// Un articolo solo, es. quello di una notifica. Va dopo le route con un nome fisso.
+router.get('/:articleId', async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id, source_id, title, LEFT(summary, 600) AS summary, url, published_at, tags,
+       political_lean, image_url
+     FROM articles WHERE id = $1`,
+    [req.params.articleId]
+  );
+  if (!rows.length) return res.status(404).json({ error: "non c'è più" });
+  res.json(rows[0]);
 });
 
 export default router;

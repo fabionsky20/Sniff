@@ -151,6 +151,9 @@ function getCategoriesLabel(categories) {
 export function ActiveFilters({ filters, onChange }) {
   if (!hasFilters(filters)) return null;
   const active = [
+    ...(filters.keyword
+      ? [{ key: 'keyword', label: `“${filters.keyword}”`, without: { ...filters, keyword: null } }]
+      : []),
     ...(filters.day !== null
       ? [{ key: 'day', label: getDayLabel(filters.day), without: { ...filters, day: null } }]
       : []),

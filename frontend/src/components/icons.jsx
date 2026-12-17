@@ -102,6 +102,12 @@ export const FilterIcon = (props) => (
   </Icon>
 );
 
+export const StarIcon = (props) => (
+  <Icon {...props}>
+    <path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8Z" />
+  </Icon>
+);
+
 export const TrashIcon = (props) => (
   <Icon {...props}>
     <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5" />

@@ -20,9 +20,8 @@ export default defineConfig({
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
         ],
       },
-      // Il service worker gestisce anche la ricezione delle push notification
-      // (vedi src/push-sw.js, iniettato tramite injectManifest se servono più controlli)
       workbox: {
+        importScripts: ['/push-sw.js'], // ricezione delle notifiche push
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
       },
     }),

@@ -81,6 +81,5 @@ Gli scan partono solo mentre il servizio è acceso: il piano gratuito lo spegne 
 senza visite, e in quel caso le notizie non si accumulano.
 
 ## Cosa manca ancora (prossimi passi)
-- Notifiche push: il backend sa inviarle, ma il frontend non chiede ancora il permesso
 - Consigliati anche nel feed principale
 - Fase 2: fonti social non ufficiali (Instagram/TikTok/Facebook)
