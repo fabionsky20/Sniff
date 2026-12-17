@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { getUserSources } from '../api.js';
 import AddSource from './AddSource.jsx';
 import FollowedSites from './FollowedSites.jsx';
+import Interests from './Interests.jsx';
 import SuggestedSites from './SuggestedSites.jsx';
 import { Status } from './ui.jsx';
 import UsernameForm from './UsernameForm.jsx';
 
-export default function Settings({ user, onUserChange, onSourceRemoved }) {
+export default function Settings({ user, onUserChange, onInterestsChange, onSourceRemoved }) {
   const [usernameStatus, setUsernameStatus] = useState(null);
   const [sources, setSources] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -27,6 +28,7 @@ export default function Settings({ user, onUserChange, onSourceRemoved }) {
 
   return (
     <>
+      {user && <Interests interests={user.interests} onChange={onInterestsChange} />}
       <AddSource onAdded={loadSources} />
       <Status status={loadError} />
       <FollowedSites

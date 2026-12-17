@@ -15,6 +15,7 @@ import {
 } from './components/icons.jsx';
 import { Avatar } from './components/ui.jsx';
 import { NO_FILTERS, hasFilters, loadFilters, saveFilters } from './filters.js';
+import { CATEGORIES } from './format.js';
 import { endSession, loadSession } from './session.js';
 
 const reload = () => location.reload();
@@ -102,6 +103,7 @@ export default function App() {
       />
       {showFilters && (
         <FilterPanel
+          interests={user && (user.interests ?? CATEGORIES)}
           filters={filters}
           onChange={changeFilters}
           onClose={() => setShowFilters(false)}
@@ -115,7 +117,8 @@ export default function App() {
               key={JSON.stringify(filters)}
               kind="preferiti"
               filters={filters}
-              onAddSource={() => openSection('profilo', 'impostazioni')}
+              hasInterests={Boolean(user?.interests)}
+              onOpenSettings={() => openSection('profilo', 'impostazioni')}
               onClearFilters={() => changeFilters(NO_FILTERS)}
             />
           </>
@@ -128,6 +131,15 @@ export default function App() {
             user={user}
             initialTab={profileTab}
             onUserChange={setUser}
+            onInterestsChange={(interests) => {
+              setUser((current) => ({ ...current, interests }));
+              // I nuovi argomenti valgono subito, al posto di quelli scelti nella tendina.
+              setFilters((current) => {
+                const next = { ...current, categories: null };
+                saveFilters(userId, next);
+                return next;
+              });
+            }}
             onSourceRemoved={(sourceId) => {
               // Un filtro su un sito non più seguito lascerebbe la Home vuota.
               const sources = filters.sources.filter(({ id }) => id !== sourceId);

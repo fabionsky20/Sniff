@@ -90,6 +90,11 @@ export async function setUsername(username) {
   return request(`/auth/me/username`, { username }, 'PUT');
 }
 
+// `interests` è l'elenco degli argomenti scelti. La risposta li riporta come salvati: null = tutti.
+export async function setInterests(interests) {
+  return request('/auth/me/interests', { interests }, 'PUT');
+}
+
 // Cerca per inizio del nome utente o per email completa.
 export async function searchUsers(text) {
   return request(`/friends/search?${new URLSearchParams({ q: text })}`);

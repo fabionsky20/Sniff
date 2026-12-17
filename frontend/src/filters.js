@@ -1,12 +1,20 @@
 import { CATEGORIES } from './format.js';
 
-// Filtri della Home. `day` è il numero di giorni fa per quelli recenti (0 = oggi), una data locale
+// Filtri temporanei della Home. `categories` è null finché valgono gli argomenti di interesse
+// dell'utente, altrimenti l'elenco che li sostituisce, anche vuoto. `day` è il numero di giorni fa per quelli recenti (0 = oggi), una data locale
 // "AAAA-MM-GG" per gli altri, oppure null. Il numero serve perché "Oggi", ritrovato il giorno
 // dopo, deve indicare il nuovo oggi. `sources` contiene { id, url }, per mostrarne il nome.
-export const NO_FILTERS = { categories: [], sources: [], day: null };
+export const NO_FILTERS = { categories: null, sources: [], day: null };
 
 export function hasFilters({ categories, sources, day }) {
-  return categories.length > 0 || sources.length > 0 || day !== null;
+  return categories !== null || sources.length > 0 || day !== null;
+}
+
+// Le categorie da usare come filtro: null se coincidono con gli interessi.
+export function getCategoryFilter(categories, interests) {
+  const isSame =
+    categories.length === interests.length && interests.every((item) => categories.includes(item));
+  return isSame ? null : categories;
 }
 
 export function toggle(list, item, isSame = (other) => other === item) {
@@ -47,7 +55,7 @@ export function getDayLabel(day) {
 // Parametri per l'API. Inizio e fine del giorno sono calcolati nel fuso orario dell'utente.
 export function toFeedParams({ categories, sources, day }) {
   return {
-    ...(categories.length && { categories: categories.join(',') }),
+    ...(categories && { categories: categories.join(',') }),
     ...(sources.length && { sources: sources.map(({ id }) => id).join(',') }),
     ...(day !== null && {
       from: startOfDay(day).toISOString(),
@@ -56,20 +64,20 @@ export function toFeedParams({ categories, sources, day }) {
   };
 }
 
-// I filtri restano salvati nel browser, separati per utente.
+// I filtri durano una sessione: restano se si ricarica la pagina, non se si chiude l'app.
 const getStorageKey = (userId) => `sniff_filters_${userId}`;
 
 export function saveFilters(userId, filters) {
-  localStorage.setItem(getStorageKey(userId), JSON.stringify(filters));
+  sessionStorage.setItem(getStorageKey(userId), JSON.stringify(filters));
 }
 
 // Ignora i valori che non sono più validi, es. una categoria che non esiste più.
 export function loadFilters(userId) {
   try {
-    const { categories, sources, day } = JSON.parse(localStorage.getItem(getStorageKey(userId)));
+    const { categories, sources, day } = JSON.parse(sessionStorage.getItem(getStorageKey(userId)));
     const isValidDay = RECENT_LABELS[day] || /^\d{4}-\d{2}-\d{2}$/.test(day);
     return {
-      categories: categories.filter((category) => CATEGORIES.includes(category)),
+      categories: categories && categories.filter((category) => CATEGORIES.includes(category)),
       sources: sources.filter(({ id, url }) => Number.isInteger(id) && typeof url === 'string'),
       day: isValidDay ? day : null,
     };

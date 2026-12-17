@@ -53,15 +53,17 @@ function NextPage({ load }) {
 }
 
 // kind: 'preferiti' (siti seguiti) oppure 'consigliati' (tutti gli altri).
-// I filtri valgono solo per i preferiti. Se cambiano, chi usa Feed deve ricrearlo con una key.
-export default function Feed({ kind, filters = NO_FILTERS, onAddSource, onClearFilters }) {
+// `hasInterests` dice se l'utente ha scelto gli argomenti della Home. Filtri e argomenti valgono
+// solo per i preferiti. Se cambiano, chi usa Feed deve ricrearlo con una key.
+export default function Feed({ kind, filters = NO_FILTERS, hasInterests, onOpenSettings, onClearFilters }) {
   const [articles, setArticles] = useState(null); // null = in caricamento
   const [next, setNext] = useState(null); // null = non ci sono altre pagine
   const [error, setError] = useState(null);
   const refreshCount = useRef(0);
   const isHome = kind === 'preferiti';
 
-  function loadFirstPage() {
+  async function loadFirstPage() {
+    if (filters.categories?.length === 0) return { articles: [], next: null };
     return isHome
       ? getFeed(filters)
       : getSuggested().then((result) => ({ articles: result, next: null }));
@@ -128,10 +130,12 @@ export default function Feed({ kind, filters = NO_FILTERS, onAddSource, onClearF
         </EmptyState>
       )}
       {articles && isHome && !hasFilters(filters) && (
-        <EmptyState title="Ancora nessun articolo">
-          Aggiungi un sito dalle impostazioni: gli articoli compariranno qui.
-          <button className="button" onClick={onAddSource}>
-            Aggiungi un sito
+        <EmptyState title={hasInterests ? 'Nessun articolo sui tuoi argomenti' : 'Ancora nessun articolo'}>
+          {hasInterests
+            ? 'Aggiungi un sito o altri argomenti dalle impostazioni.'
+            : 'Aggiungi un sito dalle impostazioni: gli articoli compariranno qui.'}
+          <button className="button" onClick={onOpenSettings}>
+            {hasInterests ? 'Vai alle impostazioni' : 'Aggiungi un sito'}
           </button>
         </EmptyState>
       )}

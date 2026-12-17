@@ -105,5 +105,6 @@ CREATE INDEX IF NOT EXISTS board_articles_article_idx ON board_articles (article
 
 -- Colonne aggiunte dopo la prima versione (lo script si può rilanciare senza problemi)
 ALTER TABLE users ADD COLUMN IF NOT EXISTS username TEXT UNIQUE; -- minuscolo, senza "@"
+ALTER TABLE users ADD COLUMN IF NOT EXISTS interests TEXT[]; -- argomenti della Home, null = tutti
 ALTER TABLE articles ADD COLUMN IF NOT EXISTS image_url TEXT; -- immagine presa dal feed RSS, se c'è
 ALTER TABLE boards ADD COLUMN IF NOT EXISTS is_direct BOOLEAN NOT NULL DEFAULT false; -- true = chat a due

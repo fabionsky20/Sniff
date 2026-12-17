@@ -4,6 +4,7 @@ import {
   NO_FILTERS,
   RECENT_DAYS,
   getDate,
+  getCategoryFilter,
   getDayFilter,
   getDayLabel,
   hasFilters,
@@ -26,8 +27,10 @@ function Option({ selected, color, onClick, children }) {
   );
 }
 
-// Tendina dei filtri sotto la barra in alto. Le scelte si applicano subito.
-export function FilterPanel({ filters, onChange, onClose }) {
+// Tendina dei filtri sotto la barra in alto. Le scelte si applicano subito e sono temporanee:
+// gli argomenti partono da `interests`, quelli scelti nelle impostazioni, che restano come sono.
+// `interests` è null finché non sono caricati.
+export function FilterPanel({ interests, filters, onChange, onClose }) {
   const dialogRef = useRef(null);
   const [sources, setSources] = useState(null); // null = in caricamento
   const [error, setError] = useState(null);
@@ -45,6 +48,8 @@ export function FilterPanel({ filters, onChange, onClose }) {
   }, []);
 
   const set = (change) => onChange({ ...filters, ...change });
+  const setCategories = (list) => set({ categories: getCategoryFilter(list, interests) });
+  const categories = filters.categories ?? interests;
 
   return (
     <dialog
@@ -59,7 +64,7 @@ export function FilterPanel({ filters, onChange, onClose }) {
           <h2 id="filter-title">Filtra la Home</h2>
           {hasFilters(filters) && (
             <button className="text-button" onClick={() => onChange(NO_FILTERS)}>
-              Togli tutti
+              Ripristina
             </button>
           )}
           <button className="icon-button" onClick={() => dialogRef.current.close()} aria-label="Chiudi">
@@ -67,14 +72,22 @@ export function FilterPanel({ filters, onChange, onClose }) {
           </button>
         </div>
 
-        <h3 className="section-label">Argomento</h3>
+        <div className="filter-heading">
+          <h3 className="section-label">Argomento</h3>
+          <button className="text-button" disabled={!interests} onClick={() => setCategories(CATEGORIES)}>
+            Tutti
+          </button>
+          <button className="text-button" disabled={!interests} onClick={() => setCategories([])}>
+            Nessuno
+          </button>
+        </div>
         <div className="chips">
-          {CATEGORIES.map((category) => (
+          {categories && CATEGORIES.map((category) => (
             <Option
               key={category}
-              selected={filters.categories.includes(category)}
+              selected={categories.includes(category)}
               color={categoryColor(category)}
-              onClick={() => set({ categories: toggle(filters.categories, category) })}
+              onClick={() => setCategories(toggle(categories, category))}
             >
               {capitalize(category)}
             </Option>
@@ -128,6 +141,12 @@ export function FilterPanel({ filters, onChange, onClose }) {
   );
 }
 
+function getCategoriesLabel(categories) {
+  if (!categories.length) return 'Nessun argomento';
+  if (categories.length > 3) return `${categories.length} argomenti`;
+  return categories.map(capitalize).join(', ');
+}
+
 // I filtri attivi, sotto la barra in alto: un tocco ne toglie uno.
 export function ActiveFilters({ filters, onChange }) {
   if (!hasFilters(filters)) return null;
@@ -135,11 +154,15 @@ export function ActiveFilters({ filters, onChange }) {
     ...(filters.day !== null
       ? [{ key: 'day', label: getDayLabel(filters.day), without: { ...filters, day: null } }]
       : []),
-    ...filters.categories.map((category) => ({
-      key: category,
-      label: capitalize(category),
-      without: { ...filters, categories: toggle(filters.categories, category) },
-    })),
+    ...(filters.categories
+      ? [
+          {
+            key: 'categories',
+            label: getCategoriesLabel(filters.categories),
+            without: { ...filters, categories: null },
+          },
+        ]
+      : []),
     ...filters.sources.map((source) => ({
       key: source.id,
       label: getSiteLabel(source.url),

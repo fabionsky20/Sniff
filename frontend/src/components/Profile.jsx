@@ -31,7 +31,7 @@ function Topics() {
 
   return (
     <section className="topics">
-      <h3 className="section-label">I tuoi argomenti</h3>
+      <h3 className="section-label">Gli argomenti che leggi di più</h3>
       {topics?.categories.length === 0 && (
         <p className="small">Aggiungi un sito o salva qualche articolo per vederli qui.</p>
       )}
@@ -57,6 +57,7 @@ export default function Profile({
   user,
   initialTab = TABS[0].id,
   onUserChange,
+  onInterestsChange,
   onSourceRemoved,
   onLogout,
 }) {
@@ -94,6 +95,7 @@ export default function Profile({
           userId={userId}
           user={user}
           onUserChange={onUserChange}
+          onInterestsChange={onInterestsChange}
           onFocusChange={setFocused}
           onSourceRemoved={onSourceRemoved}
         />

@@ -6,7 +6,8 @@ const router = Router();
 const FEED_PAGE_SIZE = 30;
 
 // Legge filtri e posizione dalla query string. Ritorna null se un valore non è valido.
-// - categories, sources: elenchi separati da virgola;
+// - categories, sources: elenchi separati da virgola. Senza categories valgono gli argomenti di
+//   interesse dell'utente;
 // - from, to: inizio e fine del giorno scelto (il fuso orario lo conosce solo il browser);
 // - asOf, offset: posizione della pagina successiva, come ritornata in `next`.
 function parseFeedQuery({ categories, sources, from, to, asOf, offset = '0' }) {
@@ -29,7 +30,10 @@ function parseFeedQuery({ categories, sources, from, to, asOf, offset = '0' }) {
 
 // Feed della Home: articoli dalle fonti seguite, divisi in fasce di un'ora ("ultima ora",
 // "un'ora fa"…). Dentro una fascia le categorie si alternano: prima il più recente di ognuna,
-// poi il secondo di ognuna e così via. Conta la prima categoria dell'articolo.
+// poi il secondo di ognuna e così via.
+// Di ogni articolo conta la prima categoria, la principale, anche per decidere se mostrarlo: un
+// articolo di gossip non compare a chi ha tolto il gossip, qualunque sia il sito. Se l'utente non
+// ha scelto gli argomenti compaiono tutti, anche quelli non ancora classificati.
 // Le fasce si misurano da `asOf`, il momento della prima pagina: resta uguale nelle pagine
 // successive, così l'ordine non cambia mentre si scorre.
 router.get('/feed', async (req, res) => {
@@ -38,15 +42,19 @@ router.get('/feed', async (req, res) => {
   const { categories, sourceIds, from, to, asOf, offset } = query;
 
   const { rows } = await pool.query(
-    `WITH selected AS (
+    `WITH wanted AS (
+       SELECT COALESCE($3::text[], interests) AS categories FROM users WHERE id = $1
+     ),
+     selected AS (
        SELECT a.id, a.published_at,
          COALESCE(a.tags[1], '') AS category,
          GREATEST(0, FLOOR(EXTRACT(EPOCH FROM ($2::timestamptz - a.published_at)) / 3600)) AS band
        FROM articles a
        JOIN user_sources us ON us.source_id = a.source_id
+       CROSS JOIN wanted w
        WHERE us.user_id = $1
          AND a.created_at <= $2
-         AND ($3::text[] IS NULL OR a.tags && $3)
+         AND (w.categories IS NULL OR a.tags[1] = ANY(w.categories))
          AND ($4::int[] IS NULL OR a.source_id = ANY($4))
          AND ($5::timestamptz IS NULL OR a.published_at >= $5)
          AND ($6::timestamptz IS NULL OR a.published_at < $6)

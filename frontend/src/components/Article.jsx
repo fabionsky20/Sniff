@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { categoryColor, getHostname, timeAgo } from '../format.js';
-import { useLongPress } from '../useLongPress.js';
+import { useTaps } from '../useTaps.js';
 import { BookmarkIcon, ReplyIcon, ShareIcon, TrashIcon } from './icons.jsx';
 
 // Fonte, tempo e categorie, più l'eventuale stima del taglio politico.
@@ -98,7 +98,7 @@ function getExcerpt(summary) {
   return `${text.slice(0, EXCERPT_LENGTH).replace(/\s+\S*$/, '')}…`;
 }
 
-// L'incipit dell'articolo, che compare tenendo premuto.
+// L'incipit dell'articolo, che compare con un tocco.
 function Excerpt({ article }) {
   return (
     <div className="excerpt">
@@ -129,7 +129,7 @@ function ArticleImage({ article, onError }) {
 // - 'lead': apre il feed a tutta larghezza, con la foto o un blocco nel colore della categoria;
 // - 'spotlight': come 'lead' ma più basso; senza foto diventa una riga;
 // - 'row': riga compatta.
-// Tenendo premuto si apre l'estratto (`expanded`).
+// Un tocco apre l'estratto (`expanded`), due aprono la pagina originale.
 // `note` è una riga facoltativa sopra il titolo, es. chi ha condiviso l'articolo.
 // Con `onRemove` la riga ha anche un cestino, per toglierla da una bacheca o da una chat;
 // con `onReply` l'icona per rispondere, visibile al passaggio del mouse.
@@ -143,7 +143,7 @@ export default function Article({
   onRemove,
   ...actions
 }) {
-  const press = useLongPress({ expanded, onExpand, onCollapse });
+  const taps = useTaps({ expanded, onExpand, onCollapse });
   const [imageFailed, setImageFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const hasImage = article.image_url && !imageFailed;
@@ -153,7 +153,7 @@ export default function Article({
   if (variant === 'lead' || (variant === 'spotlight' && hasImage)) {
     const classes = ['lead', hasImage && 'lead-with-image', variant === 'spotlight' && 'spotlight'];
     return (
-      <article className={classes.filter(Boolean).join(' ')} style={style} {...press}>
+      <article className={classes.filter(Boolean).join(' ')} style={style} {...taps}>
         {image}
         <div className="lead-content">
           <ArticleTitle article={article} />
@@ -168,7 +168,7 @@ export default function Article({
   }
 
   return (
-    <article className="row" style={style} {...press}>
+    <article className="row" style={style} {...taps}>
       {hasImage && <div className="row-thumb">{image}</div>}
       <div className="row-content">
         {note && <p className="row-note">{note}</p>}

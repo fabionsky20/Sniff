@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { OAuth2Client } from 'google-auth-library';
 import { pool } from '../db/pool.js';
+import { CATEGORIES } from '../services/gemini.js';
 import { createSessionToken, requireUser } from '../services/session.js';
 import {
   UNIQUE_VIOLATION,
@@ -49,11 +50,30 @@ router.post('/google', async (req, res) => {
 
 // Dati dell'utente collegato. Il token nuovo rinnova la sessione di chi usa l'app.
 router.get('/me', requireUser, async (req, res) => {
-  const { rows } = await pool.query('SELECT id, name, username, avatar_url FROM users WHERE id = $1', [
-    req.user.id,
-  ]);
+  const { rows } = await pool.query(
+    'SELECT id, name, username, avatar_url, interests FROM users WHERE id = $1',
+    [req.user.id]
+  );
   if (!rows.length) return res.status(401).json({ error: 'Questo account non esiste più' });
   res.json({ token: createSessionToken(req.user.id), user: rows[0] });
+});
+
+// Argomenti che l'utente vuole nella Home. Se sono tutti si salva null, che vuol dire "nessuna
+// scelta": così comprende anche le categorie che si aggiungeranno in futuro.
+router.put('/me/interests', requireUser, async (req, res) => {
+  const { interests } = req.body;
+  if (!Array.isArray(interests) || !interests.every((item) => CATEGORIES.includes(item))) {
+    return res.status(400).json({ error: 'Argomenti non validi' });
+  }
+  const selected = CATEGORIES.filter((category) => interests.includes(category));
+  if (!selected.length) return res.status(400).json({ error: 'Scegli almeno un argomento' });
+
+  const { rows } = await pool.query('UPDATE users SET interests = $1 WHERE id = $2 RETURNING interests', [
+    selected.length < CATEGORIES.length ? selected : null,
+    req.user.id,
+  ]);
+  if (!rows.length) return res.status(404).json({ error: 'Utente non trovato' });
+  res.json(rows[0]);
 });
 
 router.put('/me/username', requireUser, async (req, res) => {

@@ -7,7 +7,7 @@ const TIMEOUT_MS = 90_000;
 // Attese prima del secondo e del terzo tentativo, solo se Gemini è sovraccarico (HTTP 503).
 const RETRY_DELAYS_MS = [30_000, 90_000];
 
-const CATEGORIES = [
+export const CATEGORIES = [
   'scienza',
   'politica',
   'gossip',
